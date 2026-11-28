@@ -81,6 +81,24 @@ def test_pcapng_roundtrip_keeps_payload(tmp_path):
     assert info(str(path)).format == "pcapng"
 
 
+def test_simple_packet_preserves_wire_length_and_excludes_padding(tmp_path):
+    def block(kind, body):
+        size = 12 + len(body)
+        return struct.pack('<II', kind, size) + body + struct.pack('<I', size)
+
+    header = block(0x0A0D0D0A, struct.pack('<IHHq', 0x1A2B3C4D, 1, 0, -1))
+    payload = bytes(range(57))
+    sections = []
+    for snap, length in ((0, 57), (13, 13)):
+        idb = block(1, struct.pack('<HHI', 1, 0, snap))
+        body = struct.pack('<I', 57) + payload[:length] + bytes((-length) % 4)
+        sections.append(header + idb + block(3, body))
+    path = tmp_path / 'simple.pcapng'
+    path.write_bytes(b''.join(sections))
+    packets = list(read(str(path)))
+    assert [(p.original_length, p.data) for p in packets] == [(57, payload), (57, payload[:13])]
+
+
 def test_pcapng_padding_is_not_returned_as_payload(tmp_path):
     """EPB pads to 4 bytes; the pad must not leak into the packet."""
     path = tmp_path / "pad.pcapng"

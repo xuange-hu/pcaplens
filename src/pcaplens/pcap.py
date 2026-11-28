@@ -305,15 +305,20 @@ def _idb_facts(body: bytes, endian: str = ">") -> tuple[int, int | None, int]:
 def _read_pcapng(path: str) -> Iterator[Packet]:
     interfaces: dict[int, int] = {}
     divisors: dict[int, int] = {}
+    snaplens: dict[int, int | None] = {}
     number = 0
     for block in _iter_blocks(path):
         en = block.endian
-        if block.type == _BT_IDB:
+        if block.type == _BT_SHB:
+            interfaces.clear()
+            divisors.clear()
+            snaplens.clear()
+        elif block.type == _BT_IDB:
             linktype, snap, div = _idb_facts(block.body, en)
             iface = len(interfaces)
             interfaces[iface] = linktype
             divisors[iface] = div
-            del snap  # snaplen is a soft limit; we do not enforce it
+            snaplens[iface] = snap
         elif block.type in (_BT_EPB, _BT_PB, _BT_SPB):
             if block.type == _BT_EPB:
                 if len(block.body) < 20:
@@ -326,7 +331,12 @@ def _read_pcapng(path: str) -> Iterator[Packet]:
                 if len(block.body) < 4:
                     continue
                 orig_len = struct.unpack(en + "I", block.body[:4])[0]
-                iface, ts, data = 0, 0.0, block.body[4:orig_len]
+                if 0 not in snaplens:
+                    raise PcapError("simple packet block lacks interface 0")
+                cap_len = min(orig_len, snaplens[0] or orig_len)
+                if len(block.body) != 4 + ((cap_len + 3) // 4) * 4:
+                    raise PcapError("simple packet block size disagrees with interface snaplen")
+                iface, ts, data = 0, 0.0, block.body[4:4 + cap_len]
             else:  # _BT_PB, the very old single-interface variant
                 if len(block.body) < 20:
                     continue
