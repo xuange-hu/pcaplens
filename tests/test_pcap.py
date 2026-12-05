@@ -220,3 +220,15 @@ def test_write_pcapng_bom_and_timestamp_match_external_tools(tmp_path):
     assert raw[8:12] == b"\x1a\x2b\x3c\x4d"  # not the block type
     pk = list(read(str(path)))
     assert len(pk) == 1 and pk[0].timestamp == pytest.approx(ts)
+
+
+def test_pcap_huge_declared_length_reads_only_remaining_bytes(tmp_path):
+    """A tiny file must not cause a 2 GiB allocation for one bogus caplen."""
+    path = tmp_path / "huge.pcap"
+    raw = struct.pack("<IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0, 65535, 1)
+    raw += struct.pack("<IIII", 1, 0, 0x7FFFFFFF, 0x7FFFFFFF)
+    path.write_bytes(raw)
+    packets = list(read(str(path)))
+    assert len(packets) == 1
+    assert packets[0].data == b""
+    assert packets[0].original_length == 0x7FFFFFFF

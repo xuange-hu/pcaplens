@@ -180,7 +180,14 @@ def _read_pcap(path: str) -> Iterator[Packet]:
                     f"(incl={incl}, orig={orig}) at offset {offset}: the file is "
                     "corrupt, or its endianness was misdetected"
                 )
-            data = fh.read(incl)
+            # A bogus caplen must not make a tiny file allocate a 2 GiB
+            # read buffer. Clamp to bytes actually remaining in the file;
+            # the short-read check below still records a truncated tail.
+            start = fh.tell()
+            end = fh.seek(0, 2)
+            remaining = max(0, end - start)
+            fh.seek(start)
+            data = fh.read(min(incl, remaining))
             number += 1
             yield Packet(
                 number=number,
