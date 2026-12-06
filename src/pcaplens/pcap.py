@@ -282,10 +282,19 @@ def _iter_blocks(path: str) -> Iterator[_Block]:
 
 
 def _parse_tsresol(value: bytes) -> int:
-    """IDB option 9: if_tsresol. Low 7 bits are a power of ten."""
+    """IDB option 9: if_tsresol.
+
+    The top bit selects the base: 0 = negative power of ten (low 7 bits), 1 =
+    negative power of two. The old code always used 10**unit, so a binary
+    resolution of 2^-6 (0x86) was read as 10^6 -- timestamps off by 15625x.
+    """
     if not value:
         return 1_000_000
-    unit = value[0] & 0x7F
+    raw = value[0]
+    if raw & 0x80:
+        exponent = raw & 0x7F
+        return 1 << exponent  # 2**exponent ticks per second
+    unit = raw & 0x7F
     if unit > 9:
         return 1_000_000
     return 10 ** unit

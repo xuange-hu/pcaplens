@@ -232,3 +232,14 @@ def test_pcap_huge_declared_length_reads_only_remaining_bytes(tmp_path):
     assert len(packets) == 1
     assert packets[0].data == b""
     assert packets[0].original_length == 0x7FFFFFFF
+
+
+def test_if_tsresol_binary_resolution_uses_powers_of_two():
+    """if_tsresol with the high bit set is a negative power of two. 0x86 is
+    2^-6 (64 ticks/sec), not 10^6; treating it as decimal skewed every
+    timestamp in the section by 15625x."""
+    from pcaplens.pcap import _parse_tsresol
+    assert _parse_tsresol(b"\x06") == 1_000_000   # 10^6, decimal
+    assert _parse_tsresol(b"\x09") == 1_000_000_000  # 10^9
+    assert _parse_tsresol(b"\x86") == 64           # 2^6, binary
+    assert _parse_tsresol(b"\x89") == 512          # 2^9
