@@ -267,8 +267,18 @@ def _iter_blocks(path: str) -> Iterator[_Block]:
             body = fh.read(body_len)
             if len(body) < body_len:
                 return  # truncated tail
-            if len(fh.read(4)) < 4:
+            tail = fh.read(4)
+            if len(tail) < 4:
                 return
+            # pcapng frames every block with the same length at head and tail.
+            # A mismatch means the file is corrupt or has been spliced; without
+            # this check the reader happily consumed shifted bytes as blocks.
+            tail_len = struct.unpack(endian + "I", tail)[0]
+            if tail_len != blen:
+                raise PcapError(
+                    f"block at offset {pos} declares length {blen} but its "
+                    f"trailing length field is {tail_len}; the file is corrupt"
+                )
             # a new SHB starts a new section and may flip the byte order
             if btype == _BT_SHB and len(body) >= 4:
                 if body[:4] == _SHB_BOM:

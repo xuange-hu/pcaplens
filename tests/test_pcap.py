@@ -113,8 +113,18 @@ def test_unknown_pcapng_blocks_are_skipped(tmp_path):
     write_pcapng(str(path), _sample())
     with open(path, "rb") as fh:
         blob = fh.read()
-    # splice a nonsense block (type 0xbadc0de) in front of the first EPB
-    header_end = (12 + 16) + (12 + 8)  # SHB block, then IDB block
+    # Walk the real blocks to find where the first EPB (type 6) starts. The IDB
+    # carries interface options, so its size is not the bare 20-byte header --
+    # hardcoding an offset spliced into the middle of the IDB.
+    pos = 0
+    header_end = None
+    while pos + 8 <= len(blob):
+        btype, blen = struct.unpack(">II", blob[pos:pos + 8])
+        if btype == 0x06:
+            header_end = pos
+            break
+        pos += blen
+    assert header_end is not None
     body = struct.pack(">II", 0xDEADBEEF, 0xCAFEBABE)
     block = struct.pack(">II", 0x0BADC0DE, 12 + len(body)) + body + struct.pack(">I", 12 + len(body))
     with open(path, "wb") as fh:
@@ -243,3 +253,24 @@ def test_if_tsresol_binary_resolution_uses_powers_of_two():
     assert _parse_tsresol(b"\x09") == 1_000_000_000  # 10^9
     assert _parse_tsresol(b"\x86") == 64           # 2^6, binary
     assert _parse_tsresol(b"\x89") == 512          # 2^9
+
+
+def test_block_with_mismatched_trailing_length_is_rejected(tmp_path):
+    """pcapng frames each block with the same length at head and tail. A block
+    whose tail length disagrees means corruption/tampering and must be
+    reported, not silently consumed."""
+    from pcaplens.pcap import PcapError as _PE
+    path = tmp_path / "corrupt.pcapng"
+    write_pcapng(str(path), _sample())
+    blob = bytearray(path.read_bytes())
+    # find the first EPB and corrupt its trailing length field
+    pos = 0
+    while pos + 8 <= len(blob):
+        btype, blen = struct.unpack(">II", blob[pos:pos + 8])
+        if btype == 0x06:
+            struct.pack_into(">I", blob, pos + blen - 4, blen ^ 0xFF)
+            break
+        pos += blen
+    path.write_bytes(bytes(blob))
+    with pytest.raises(_PE):
+        list(read(str(path)))
