@@ -98,6 +98,16 @@ class CaptureSummary:
         return max(0.0, self.last_ts - self.first_ts)
 
     @property
+    def unreadable(self) -> bool:
+        """True when the capture could not be opened/parsed at all.
+
+        The CLI uses this to exit non-zero: reporting exit 0 with the error
+        buried in `notes` means a CI gate over a broken or missing file looks
+        like a clean scan.
+        """
+        return any(n.startswith("file could not be read") for n in self.notes)
+
+    @property
     def packets_per_second(self) -> float:
         return self.packet_count / self.duration if self.duration else 0.0
 

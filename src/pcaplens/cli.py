@@ -15,6 +15,7 @@ import sys
 from . import __version__
 from .aggregate import as_dict, find, summarize
 from .dissect import Frame, dissect
+from .pcap import PcapError
 from .pcap import read as read_packets
 from .pcap import write_pcap
 from .render import (
@@ -133,20 +134,24 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(as_dict(summary), indent=2, ensure_ascii=False))
         else:
             print(render_summary(summary))
-        return 0
+        return 2 if summary.unreadable else 0
 
     if args.command == "flows":
         summary = summarize(args.path, top=args.top)
         print(render_flows(summary.flows, summary.flow_count_total))
-        return 0
+        return 2 if summary.unreadable else 0
 
     if args.command in ("dns", "http", "tls"):
         summary = summarize(args.path)
         print({"dns": render_dns, "http": render_http, "tls": render_tls}[args.command](summary))
-        return 0
+        return 2 if summary.unreadable else 0
 
     if args.command == "packet":
-        frames = _frames_by_number(args.path, args.numbers)
+        try:
+            frames = _frames_by_number(args.path, args.numbers)
+        except PcapError as exc:
+            print(f"pcaplens: {exc}", file=sys.stderr)
+            return 2
         if not frames:
             print(f"no such packet in {args.path}", file=sys.stderr)
             return 1

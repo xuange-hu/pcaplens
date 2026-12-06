@@ -83,3 +83,21 @@ def test_no_subcommand_exits_with_usage(capsys):
     with pytest.raises(SystemExit) as exc:
         main([])
     assert exc.value.code == 2
+
+
+def test_unreadable_capture_exits_nonzero(capsys, tmp_path):
+    """A garbage or missing file returned exit 0 with the error only in the
+    report notes, so a CI gate over it looked clean."""
+    bad = tmp_path / "junk.bin"
+    bad.write_bytes(b"garbage")
+    assert main(["summary", str(bad)]) == 2
+    assert main(["flows", str(bad)]) == 2
+    assert main(["dns", str(bad)]) == 2
+    assert main(["summary", str(tmp_path / "missing.pcap")]) == 2
+
+
+def test_packet_on_a_garbage_file_exits_two_not_a_traceback(capsys, tmp_path):
+    bad = tmp_path / "junk.bin"
+    bad.write_bytes(b"garbage")
+    assert main(["packet", str(bad), "1"]) == 2
+    assert "pcaplens:" in capsys.readouterr().err
