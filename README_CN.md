@@ -46,8 +46,11 @@ packet N      完整解析单个帧，带字节偏移和十六进制转储
 
 ## 快速开始
 
+> **PyPI 上还没有发布。** 下面的命令直接从 git 装 `v1` 标签；PyPI 名字已占位，
+> 现在 `pip install pcaplens` 会 404。
+
 ```bash
-pip install pcaplens
+pip install "pcaplens @ git+https://github.com/xuange-hu/pcaplens@v1"
 
 pcaplens demo traffic.pcap           # 手上没有抓包？先合成一份
 pcaplens summary traffic.pcap
@@ -100,7 +103,7 @@ packet 10  152B  2.010000
 ## 交给 AI Agent 驱动
 
 ```bash
-pip install "pcaplens[mcp]"
+pip install "pcaplens[mcp] @ git+https://github.com/xuange-hu/pcaplens@v1"
 ```
 
 ```json

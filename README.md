@@ -51,8 +51,12 @@ packet N      one frame, fully dissected, with byte offsets and a hexdump
 
 ## Quick start
 
+> **Not on PyPI yet.** The commands below install the `v1` tag straight from
+> git; the name on PyPI is reserved but nothing is published there. `pip
+> install pcaplens` would 404 today.
+
 ```bash
-pip install pcaplens
+pip install "pcaplens @ git+https://github.com/xuange-hu/pcaplens@v1"
 
 pcaplens demo traffic.pcap          # no capture handy? synthesise one
 pcaplens summary traffic.pcap
@@ -110,7 +114,7 @@ packet 10  152B  2.010000
 ## Let an AI agent drive it
 
 ```bash
-pip install "pcaplens[mcp]"
+pip install "pcaplens[mcp] @ git+https://github.com/xuange-hu/pcaplens@v1"
 ```
 
 ```json
