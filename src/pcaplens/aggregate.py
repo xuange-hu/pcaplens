@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from typing import Iterable, Iterator
 
 from .dissect import Frame, dissect
-from .pcap import CaptureInfo, info, read
+from .pcap import LINK_ETHERNET, CaptureInfo, Packet, PcapError, info, read
 
 
 @dataclass
@@ -139,15 +139,25 @@ class CaptureSummary:
 
 
 def _iter_frames(path: str, limit: int | None) -> Iterator[Frame]:
-    for i, packet in enumerate(read(path), start=1):
-        if limit is not None and i > limit:
-            return
-        try:
-            yield dissect(packet)
-        except Exception as exc:  # keep going: one bad frame must not lose the file
-            frame = Frame(packet=packet)
-            frame.notes.append(f"dissection failed: {type(exc).__name__}: {exc}")
-            yield frame
+    try:
+        for i, packet in enumerate(read(path), start=1):
+            if limit is not None and i > limit:
+                return
+            try:
+                yield dissect(packet)
+            except Exception as exc:  # keep going: one bad frame must not lose the file
+                frame = Frame(packet=packet)
+                frame.notes.append(f"dissection failed: {type(exc).__name__}: {exc}")
+                yield frame
+    except PcapError as exc:
+        # A capture that turns corrupt mid-read (impossible record length, bad
+        # block length, ...) is reported as a note, not dumped as a traceback:
+        # every command that iterates frames goes through here.
+        frame = Frame(
+            packet=Packet(number=0, timestamp=0.0, data=b"", original_length=0, link_type=LINK_ETHERNET)
+        )
+        frame.notes.append(f"file could not be read: {exc}")
+        yield frame
 
 
 def summarize(path: str, limit: int | None = None, top: int = 10) -> CaptureSummary:
@@ -175,6 +185,10 @@ def summarize(path: str, limit: int | None = None, top: int = 10) -> CaptureSumm
 
     first = True
     for frame in _iter_frames(path, limit):
+        if frame.notes and frame.notes[0].startswith("file could not be read"):
+            # stop accounting on a capture that turned unreadable mid-stream
+            out.notes.append(frame.notes[0])
+            break
         out.scanned += 1
         if frame.notes and frame.notes[0].startswith("dissection failed"):
             out.parse_errors += 1
@@ -279,6 +293,8 @@ def conversation_keys(path: str) -> list[str]:
     """Just the flow keys, cheapest possible listing."""
     seen: list[str] = []
     for frame in _iter_frames(path, None):
+        if frame.notes and frame.notes[0].startswith("file could not be read"):
+            break
         key = frame.conversation
         if key not in seen:
             seen.append(key)
@@ -303,6 +319,8 @@ def find(
     needle = expression.lower()
     results: list[Frame] = []
     for frame in _iter_frames(path, None):
+        if frame.notes and frame.notes[0].startswith("file could not be read"):
+            continue
         if protocol and frame.app != protocol and frame.transport != protocol:
             continue
         if ip and ip not in (frame.src, frame.dst):
