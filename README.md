@@ -1,5 +1,6 @@
 # pcaplens — read a pcap the way an LLM should
 
+
 > **Summary first, evidence always. No tshark anywhere in sight.**
 
 [![CI](https://github.com/xuange-hu/pcaplens/actions/workflows/ci.yml/badge.svg)](https://github.com/xuange-hu/pcaplens/actions/workflows/ci.yml)
