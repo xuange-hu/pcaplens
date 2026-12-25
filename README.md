@@ -174,9 +174,12 @@ guess.
 ```bash
 git clone https://github.com/xuange-hu/pcaplens && cd pcaplens
 pip install -e ".[mcp]"
-pytest -q                       # 70 tests
+pytest -q                       # 80 tests
 PYTHONPATH=src python -m pcaplens.cli demo demo.pcap
 ```
+
+CLI exit codes: `0` clean report, `1` `--fail-on` finding (or no such packet),
+`2` unreadable/missing capture or usage error — on stderr, never a traceback.
 
 ## Limitations
 

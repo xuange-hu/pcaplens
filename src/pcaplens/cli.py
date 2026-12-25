@@ -181,8 +181,12 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "search":
-        frames = find(args.path, args.text, ip=args.ip, port=args.port,
-                      protocol=args.proto, max_results=args.max)
+        try:
+            frames = find(args.path, args.text, ip=args.ip, port=args.port,
+                          protocol=args.proto, max_results=args.max)
+        except (PcapError, OSError) as exc:
+            print(f"pcaplens: {exc}", file=sys.stderr)
+            return 2
         print(render_search(frames, args.text or args.proto or args.ip or str(args.port)))
         return 0
 

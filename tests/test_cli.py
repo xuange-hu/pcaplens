@@ -101,3 +101,8 @@ def test_packet_on_a_garbage_file_exits_two_not_a_traceback(capsys, tmp_path):
     bad.write_bytes(b"garbage")
     assert main(["packet", str(bad), "1"]) == 2
     assert "pcaplens:" in capsys.readouterr().err
+
+
+def test_search_missing_file_exits_two_not_a_traceback(capsys, tmp_path):
+    assert main(["search", str(tmp_path / "missing.pcap"), "--text", "x"]) == 2
+    assert "pcaplens:" in capsys.readouterr().err
