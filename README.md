@@ -9,6 +9,9 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![MCP](https://img.shields.io/badge/MCP-9%20tools-green.svg)](https://modelcontextprotocol.io)
 
+**30-second pitch (copy-paste)**
+A packet-capture reader written for the two ways people actually consume a pcap today: a human triaging an incident, and a coding agent that has to fit the answer in a context window. Standard-library only, no Wireshark or tshark, every finding carries the bytes and offsets you can verify yourself.
+
 [中文说明](README_CN.md)
 
 A packet-capture reader written for the two ways people actually consume a
